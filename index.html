@@ -1,0 +1,636 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090a16">
+  <meta name="description" content="A little Christmas magic, made just for Summer.">
+  <title>A little Christmas magic for Summer</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+      background: #090a16;
+      color: #f5f2ff;
+      font-synthesis: none;
+      text-rendering: optimizeLegibility;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      min-height: 100svh;
+      margin: 0;
+      overflow: hidden;
+      background:
+        radial-gradient(ellipse at 50% 56%, rgba(205, 164, 91, .095), transparent 24%),
+        radial-gradient(ellipse at 50% 57%, rgba(108, 91, 220, .2), transparent 43%),
+        radial-gradient(ellipse at 69% 59%, rgba(224, 103, 169, .12), transparent 39%),
+        radial-gradient(ellipse at 50% 100%, rgba(54, 43, 107, .3), transparent 55%),
+        #090a16;
+    }
+
+    main {
+      position: relative;
+      min-height: 100svh;
+      overflow: hidden;
+      isolation: isolate;
+    }
+
+    #scene {
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: grab;
+    }
+
+    #scene.dragging { cursor: grabbing; }
+
+    .message {
+      position: absolute;
+      top: clamp(2.25rem, 7vh, 4.5rem);
+      left: 50%;
+      width: min(90vw, 42rem);
+      transform: translateX(-50%);
+      text-align: center;
+      animation: arrive 1.3s ease both;
+      pointer-events: none;
+    }
+
+    .eyebrow {
+      margin: 0 0 .9rem;
+      color: #c5b8ff;
+      font-size: .62rem;
+      font-weight: 600;
+      letter-spacing: .3em;
+      line-height: 1.5;
+      text-transform: uppercase;
+    }
+
+    h1 {
+      margin: 0;
+      color: #f5f2ff;
+      font-size: clamp(2rem, 7vw, 4.25rem);
+      font-weight: 350;
+      letter-spacing: -.075em;
+      line-height: .98;
+      text-shadow: 0 2px 32px rgba(9, 10, 22, .55);
+    }
+
+    h1 span {
+      background: linear-gradient(100deg, #c0adff 8%, #f3a5d1 58%, #ffd0a4 100%);
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .subtitle {
+      margin: 1rem 0 0;
+      color: rgba(235, 231, 255, .66);
+      font-size: clamp(.74rem, 1.8vw, .87rem);
+      font-weight: 350;
+      letter-spacing: .045em;
+      line-height: 1.6;
+    }
+
+    .signature {
+      position: absolute;
+      bottom: clamp(1.7rem, 5vh, 2.8rem);
+      left: 50%;
+      margin: 0;
+      transform: translateX(-50%);
+      color: #f0d7ed;
+      font-size: clamp(.88rem, 2vw, 1rem);
+      font-weight: 450;
+      letter-spacing: .16em;
+      white-space: nowrap;
+      text-shadow: 0 0 22px rgba(207, 151, 255, .45);
+      pointer-events: none;
+    }
+
+    .gesture {
+      position: absolute;
+      bottom: 1.05rem;
+      left: 1.2rem;
+      color: rgba(218, 210, 255, .44);
+      font-size: .55rem;
+      font-weight: 600;
+      letter-spacing: .18em;
+      pointer-events: none;
+    }
+
+    #fallback {
+      position: absolute;
+      right: 1rem;
+      bottom: 4rem;
+      left: 1rem;
+      color: #f0cce8;
+      font-size: .82rem;
+      text-align: center;
+    }
+
+    @keyframes arrive {
+      from { opacity: 0; translate: 0 10px; }
+      to { opacity: 1; translate: 0 0; }
+    }
+
+    @media (max-width: 380px) {
+      .eyebrow { letter-spacing: .22em; }
+      h1 { font-size: clamp(1.8rem, 8vw, 2rem); }
+      .gesture { left: .7rem; font-size: .48rem; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <canvas id="scene" aria-hidden="true"></canvas>
+    <header class="message">
+      <p class="eyebrow">A Christmas note for Summer</p>
+      <h1>A little<br><span>Christmas magic</span></h1>
+      <p class="subtitle">A small world, made only for you.</p>
+    </header>
+    <p class="signature">Love U Summer</p>
+    <span class="gesture" aria-hidden="true">DRAG TO TURN</span>
+    <p id="fallback" hidden>Your browser could not start the animated tree.</p>
+  </main>
+  <script>
+    // 3D spiral tree adapted from anvaka/atree by Andrei Kashcha (MIT).
+    (() => {
+      const canvas = document.querySelector("#scene");
+      const fallback = document.querySelector("#fallback");
+      const ctx = canvas.getContext("2d");
+      const thetaMin = 0;
+      const thetaMax = 6 * Math.PI;
+      const lineSpacing = 1 / 30;
+      const rate = 1 / (2 * Math.PI);
+      const factor = rate / 3;
+      const treeWidth = 1.24;
+      const yCamera = 2;
+      const zCamera = -3;
+      const spirals = [];
+      const stars = [];
+      const ornaments = [];
+      const foliageParticles = [];
+      const giftBoxes = [];
+      const orbitParticles = [];
+      const moons = [];
+      let width = 0;
+      let height = 0;
+      let pixelRatio = 1;
+      let xScreenOffset = 0;
+      let yScreenOffset = 0;
+      let xScreenScale = 1;
+      let yScreenScale = 1;
+      let rotation = 0;
+      let dragging = false;
+      let hasInteracted = false;
+      let previousX = 0;
+      let previousFrame = 0;
+
+      const spiralStyles = [
+        { color: "#63451e", angle: Math.PI * .92, scale: .9, opacity: .38, width: 2.1 },
+        { color: "#765522", angle: -Math.PI * .08, scale: .9, opacity: .38, width: 2.1 },
+        { color: "#b47d36", angle: Math.PI * .95, scale: .93, opacity: .54, width: 1.7 },
+        { color: "#9b713b", angle: -Math.PI * .05, scale: .93, opacity: .54, width: 1.7 },
+        { color: "#ffd780", angle: Math.PI, scale: 1, opacity: .95, width: 1.35 },
+        { color: "#fff0c4", angle: 0, scale: 1, opacity: .95, width: 1.35 }
+      ];
+
+      const baseRings = [
+        { radiusX: .23, radiusY: .035, offsetY: -24, color: "#a36b2b", alpha: .8, width: 1 },
+        { radiusX: .3, radiusY: .047, offsetY: -10, color: "#ffe3a0", alpha: .95, width: 1.7 },
+        { radiusX: .38, radiusY: .06, offsetY: 9, color: "#c28a3c", alpha: .88, width: 1.2 },
+        { radiusX: .46, radiusY: .072, offsetY: 27, color: "#fff1d0", alpha: .9, width: 1.5 }
+      ];
+
+      function resize() {
+        const bounds = canvas.getBoundingClientRect();
+        width = bounds.width;
+        height = bounds.height;
+        pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.round(width * pixelRatio);
+        canvas.height = Math.round(height * pixelRatio);
+        ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+        xScreenOffset = width / 2;
+        yScreenOffset = height * .59 + Math.min(width * 1.35, height * .44) * .08;
+        xScreenScale = Math.min(width * 1.35, height * .44);
+        yScreenScale = xScreenScale;
+        stars.length = 0;
+        for (let i = 0; i < Math.round(width * height / 4200); i++) {
+          stars.push({
+            x: Math.random() * width,
+            y: Math.random() * height,
+            radius: Math.random() * 1.05 + .25,
+            alpha: Math.random() * .28 + .08,
+            color: ["#d9d2ff", "#f4cbe3", "#f3d89d"][Math.floor(Math.random() * 3)]
+          });
+        }
+      }
+
+      function getPointByAngle(theta, spiral) {
+        const spiralFactor = factor * spiral.scale;
+        const x = treeWidth * theta * spiralFactor * Math.cos(theta + spiral.angle);
+        const z = -treeWidth * theta * spiralFactor * Math.sin(theta + spiral.angle);
+        const y = rate * theta;
+        return { x, y, z };
+      }
+
+      function projectTo2d(point) {
+        const cos = Math.cos(rotation);
+        const sin = Math.sin(rotation);
+        const x = point.x * cos - point.z * sin;
+        const z = point.x * sin + point.z * cos;
+        const perspective = Math.max(.45, z - zCamera);
+        return {
+          x: xScreenOffset + xScreenScale * (x / perspective),
+          y: yScreenOffset + yScreenScale * ((point.y - yCamera) / perspective),
+          depth: z
+        };
+      }
+
+      function drawTreeStar(timestamp) {
+        const tip = projectTo2d({ x: 0, y: 0, z: 0 });
+        const pulse = .9 + Math.sin(timestamp * .003) * .1;
+        const radius = Math.max(9, xScreenScale * .032) * pulse;
+        const glow = ctx.createRadialGradient(tip.x, tip.y, 0, tip.x, tip.y, radius * 2.8);
+        glow.addColorStop(0, "rgba(255, 227, 155, .48)");
+        glow.addColorStop(.35, "rgba(255, 200, 105, .16)");
+        glow.addColorStop(1, "rgba(255, 200, 105, 0)");
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(tip.x, tip.y, radius * 2.8, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.save();
+        ctx.translate(tip.x, tip.y);
+        ctx.rotate(Math.sin(timestamp * .0007) * .08);
+        ctx.beginPath();
+        for (let point = 0; point < 10; point++) {
+          const angle = point * Math.PI / 5 - Math.PI / 2;
+          const pointRadius = point % 2 === 0 ? radius : radius * .44;
+          const x = Math.cos(angle) * pointRadius;
+          const y = Math.sin(angle) * pointRadius;
+          if (point === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.closePath();
+        ctx.fillStyle = "#ffedc2";
+        ctx.shadowColor = "#f4bd65";
+        ctx.shadowBlur = radius * 1.4;
+        ctx.fill();
+        ctx.lineWidth = Math.max(1, radius * .11);
+        ctx.strokeStyle = "#d6a652";
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function drawOrnaments(timestamp) {
+        const palette = ["#f3dba7", "#d4a959", "#e7bb83", "#f7e7c2", "#ffe7ad"];
+        for (const ornament of ornaments) {
+          const point = projectTo2d(ornament);
+          const size = Math.max(2.4, xScreenScale * ornament.size / Math.max(1.5, ornament.z - zCamera));
+          const shimmer = .78 + Math.sin(timestamp * .002 + ornament.phase) * .22;
+          const gradient = ctx.createRadialGradient(
+            point.x - size * .32, point.y - size * .36, size * .04,
+            point.x, point.y, size
+          );
+          gradient.addColorStop(0, "#fff8e4");
+          gradient.addColorStop(.24, palette[ornament.color]);
+          gradient.addColorStop(1, "#946435");
+          ctx.globalAlpha = shimmer;
+          ctx.fillStyle = gradient;
+          ctx.shadowColor = palette[ornament.color];
+          ctx.shadowBlur = size * 1.5;
+          ctx.beginPath();
+          ctx.arc(point.x, point.y, size, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.shadowBlur = 0;
+          ctx.globalAlpha = .86;
+          ctx.fillStyle = "#fff8e6";
+          ctx.beginPath();
+          ctx.arc(point.x - size * .32, point.y - size * .35, Math.max(.7, size * .2), 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+      }
+
+      function drawFoliage(timestamp) {
+        ctx.globalCompositeOperation = "screen";
+        const step = Math.min(50, timestamp - (drawFoliage.lastFrame || timestamp - 16)) / 16.67;
+        drawFoliage.lastFrame = timestamp;
+        for (const particle of foliageParticles) {
+          particle.y += particle.fallSpeed * step;
+          particle.angle += particle.drift * step;
+          if (particle.y > 2.96) {
+            particle.y = .08;
+            particle.angle = Math.random() * Math.PI * 2;
+          }
+          const radius = particle.y / 3 * treeWidth * particle.radiusFactor;
+          particle.x = Math.cos(particle.angle) * radius;
+          particle.z = -Math.sin(particle.angle) * radius;
+          const point = projectTo2d(particle);
+          const pulse = .55 + Math.sin(timestamp * particle.speed + particle.phase) * .25;
+          const facing = point.depth > -.25 ? 1 : .48;
+          const size = Math.max(.45, xScreenScale * particle.size / (point.depth - zCamera));
+          ctx.globalAlpha = pulse * facing;
+          ctx.fillStyle = particle.color;
+          if (particle.glow) {
+            ctx.shadowColor = "#f4ce81";
+            ctx.shadowBlur = 4;
+          }
+          ctx.beginPath();
+          ctx.ellipse(point.x, point.y, size * 1.35, size * .72, Math.sin(timestamp * .001 + particle.phase) * .65, 0, Math.PI * 2);
+          ctx.fill();
+          if (particle.glow) ctx.shadowBlur = 0;
+        }
+        ctx.globalAlpha = 1;
+        ctx.globalCompositeOperation = "source-over";
+      }
+
+      function drawGiftBoxes(timestamp) {
+        for (const gift of giftBoxes) {
+          const point = projectTo2d(gift);
+          const size = Math.max(5, xScreenScale * gift.size / (point.depth - zCamera));
+          const shimmer = .92 + Math.sin(timestamp * .002 + gift.phase) * .08;
+          ctx.save();
+          ctx.translate(point.x, point.y);
+          ctx.rotate(gift.tilt);
+          ctx.globalAlpha = shimmer;
+          ctx.shadowColor = gift.color;
+          ctx.shadowBlur = 9;
+          ctx.fillStyle = gift.color;
+          ctx.fillRect(-size, -size * .72, size * 2, size * 1.45);
+          ctx.shadowBlur = 0;
+          ctx.strokeStyle = "rgba(255, 247, 215, .72)";
+          ctx.lineWidth = Math.max(1, size * .12);
+          ctx.strokeRect(-size, -size * .72, size * 2, size * 1.45);
+          ctx.fillStyle = "#f5d894";
+          ctx.fillRect(-size * .2, -size * .72, size * .4, size * 1.45);
+          ctx.fillRect(-size, -size * .1, size * 2, size * .28);
+          ctx.beginPath();
+          ctx.ellipse(-size * .2, -size * .86, size * .28, size * .16, -.45, 0, Math.PI * 2);
+          ctx.ellipse(size * .2, -size * .86, size * .28, size * .16, .45, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      function getBaseOrbitPoint(angle, track) {
+        const centerX = xScreenOffset;
+        const centerY = yScreenOffset + yScreenScale * .34;
+        return {
+          x: centerX + Math.cos(angle) * width * track.radiusX,
+          y: centerY + track.offsetY + Math.sin(angle) * width * track.radiusY
+        };
+      }
+
+      function drawBaseRings(timestamp) {
+        for (const track of baseRings) {
+          ctx.beginPath();
+          ctx.ellipse(
+            xScreenOffset,
+            yScreenOffset + yScreenScale * .34 + track.offsetY,
+            width * track.radiusX,
+            width * track.radiusY,
+            0,
+            0,
+            Math.PI * 2
+          );
+          ctx.globalAlpha = track.alpha;
+          ctx.strokeStyle = track.color;
+          ctx.shadowColor = track.color;
+          ctx.shadowBlur = 7;
+          ctx.lineWidth = track.width;
+          ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+        ctx.shadowBlur = 0;
+      }
+
+      function drawOrbitDust(timestamp) {
+        ctx.globalCompositeOperation = "screen";
+        for (const particle of orbitParticles) {
+          const track = baseRings[particle.track];
+          const angle = particle.angle + timestamp * particle.speed + rotation;
+          const point = getBaseOrbitPoint(angle, track);
+          const shimmer = .28 + (Math.sin(timestamp * .003 + particle.phase) + 1) * .32;
+          ctx.globalAlpha = shimmer;
+          ctx.fillStyle = particle.color;
+          if (particle.glow) {
+            ctx.shadowColor = particle.color;
+            ctx.shadowBlur = 5;
+          }
+          ctx.beginPath();
+          ctx.arc(point.x, point.y, particle.size, 0, Math.PI * 2);
+          ctx.fill();
+          if (particle.glow) ctx.shadowBlur = 0;
+        }
+        for (const moon of moons) {
+          const track = baseRings[moon.track];
+          const angle = moon.angle + timestamp * moon.speed + rotation;
+          const point = getBaseOrbitPoint(angle, track);
+          ctx.globalAlpha = .78 + Math.sin(timestamp * .002 + moon.phase) * .22;
+          ctx.fillStyle = moon.color;
+          ctx.shadowColor = moon.color;
+          ctx.shadowBlur = moon.size * 2.5;
+          ctx.beginPath();
+          ctx.arc(point.x, point.y, moon.size, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.shadowBlur = 0;
+          ctx.globalAlpha = .9;
+          ctx.fillStyle = "#fff8e4";
+          ctx.beginPath();
+          ctx.arc(point.x - moon.size * .3, point.y - moon.size * .3, moon.size * .24, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+        ctx.globalCompositeOperation = "source-over";
+      }
+
+      function getThetaChangeRate(theta, spacing, thetaRate, spiralFactor) {
+        return spacing / Math.sqrt(thetaRate * thetaRate + spiralFactor * spiralFactor * theta * theta);
+      }
+
+      function createSpiral(style) {
+        const points = [];
+        for (let theta = thetaMin; theta < thetaMax; theta += getThetaChangeRate(theta, lineSpacing, rate, factor * style.scale)) {
+          points.push(getPointByAngle(theta, style));
+        }
+        return {
+          render(timestamp) {
+            ctx.beginPath();
+            for (let i = 0; i < points.length; i++) {
+              const point = projectTo2d(points[i]);
+              if (i === 0) ctx.moveTo(point.x, point.y);
+              else ctx.lineTo(point.x, point.y);
+            }
+            ctx.strokeStyle = style.color;
+            ctx.globalAlpha = style.opacity;
+            ctx.shadowColor = style.color;
+            ctx.shadowBlur = style.opacity > .8 ? 5 : 1;
+            ctx.lineWidth = style.width;
+            ctx.setLineDash([]);
+            ctx.stroke();
+
+            if (style.opacity > .8) {
+              ctx.globalAlpha = .8;
+              ctx.shadowBlur = 4;
+              ctx.lineWidth = .85;
+              ctx.setLineDash([1, 8]);
+              ctx.lineDashOffset = -timestamp * .012;
+              ctx.strokeStyle = "#fff1fb";
+              ctx.stroke();
+              ctx.setLineDash([]);
+            }
+          }
+        };
+      }
+
+      function drawFrame(timestamp) {
+        if (timestamp - previousFrame < 1000 / 24) {
+          requestAnimationFrame(drawFrame);
+          return;
+        }
+        previousFrame = timestamp;
+        if (!hasInteracted) rotation = timestamp * .00016;
+        ctx.clearRect(0, 0, width, height);
+        ctx.globalCompositeOperation = "screen";
+        for (const star of stars) {
+          ctx.globalAlpha = star.alpha;
+          ctx.fillStyle = star.color;
+          ctx.beginPath();
+          ctx.arc(star.x, star.y, star.radius, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        drawBaseRings(timestamp);
+        drawFoliage(timestamp);
+        for (const spiral of spirals) spiral.render(timestamp);
+        drawOrnaments(timestamp);
+        drawGiftBoxes(timestamp);
+        drawOrbitDust(timestamp);
+        drawTreeStar(timestamp);
+        ctx.globalAlpha = 1;
+        ctx.globalCompositeOperation = "source-over";
+        ctx.shadowBlur = 0;
+        requestAnimationFrame(drawFrame);
+      }
+
+      canvas.addEventListener("pointerdown", (event) => {
+        dragging = true;
+        hasInteracted = true;
+        previousX = event.clientX;
+        canvas.classList.add("dragging");
+        canvas.setPointerCapture(event.pointerId);
+      });
+      canvas.addEventListener("pointermove", (event) => {
+        if (!dragging) return;
+        rotation += (event.clientX - previousX) * .008;
+        previousX = event.clientX;
+      });
+      function stopDragging() {
+        dragging = false;
+        canvas.classList.remove("dragging");
+      }
+      canvas.addEventListener("pointerup", stopDragging);
+      canvas.addEventListener("pointercancel", stopDragging);
+
+      try {
+        if (!ctx) throw new Error("Canvas 2D is unavailable");
+        resize();
+        for (const style of spiralStyles) spirals.push(createSpiral(style));
+        for (let i = 0; i < 2800; i++) {
+          const y = .12 + Math.pow(Math.random(), 1 / 3) * 2.83;
+          const angle = Math.random() * Math.PI * 2;
+          foliageParticles.push({
+            x: 0,
+            y,
+            z: 0,
+            angle,
+            radiusFactor: Math.sqrt(Math.random()),
+            size: .008 + Math.random() * .013,
+            color: ["#ffe4a8", "#f6d184", "#fff0c6", "#d7a956", "#fff4d7"][Math.floor(Math.random() * 5)],
+            phase: Math.random() * Math.PI * 2,
+            speed: .0015 + Math.random() * .004,
+            fallSpeed: .0015 + Math.random() * .0015,
+            drift: (Math.random() - .5) * .018,
+            glow: Math.random() < .085
+          });
+        }
+        for (let i = 0; i < 22; i++) {
+          const y = .2 + (i / 22) * 2.65;
+          const theta = y / rate;
+          const angle = i * 2.399;
+          const radius = y / 3 * treeWidth * (1 + (i % 3) * .035);
+          ornaments.push({
+            x: Math.cos(angle) * radius,
+            y,
+            z: -Math.sin(angle) * radius,
+            size: i % 5 === 0 ? .052 : .036,
+            color: i % 6 === 0 ? 3 : i % 4 === 0 ? 2 : i % 3 === 0 ? 1 : 0,
+            phase: theta
+          });
+        }
+        const giftStyles = [
+          { y: .62, angle: .7, color: "#ed9e83" },
+          { y: 1.08, angle: 3.3, color: "#7ed3b5" },
+          { y: 1.58, angle: 5.1, color: "#f0ba79" },
+          { y: 2.08, angle: 2.1, color: "#8cd7c2" },
+          { y: 2.55, angle: 4.5, color: "#e9a1aa" }
+        ];
+        for (const gift of giftStyles) {
+          const radius = gift.y / 3 * treeWidth * .92;
+          giftBoxes.push({
+            x: Math.cos(gift.angle) * radius,
+            y: gift.y,
+            z: -Math.sin(gift.angle) * radius,
+            size: .088,
+            color: gift.color,
+            tilt: Math.sin(gift.angle) * .12,
+            phase: gift.angle
+          });
+        }
+        for (let i = 0; i < 320; i++) {
+          orbitParticles.push({
+            track: i % baseRings.length,
+            angle: Math.random() * Math.PI * 2,
+            speed: (Math.random() < .5 ? -1 : 1) * (.000025 + Math.random() * .00007),
+            size: .6 + Math.random() * 1.3,
+            color: baseRings[i % baseRings.length].color,
+            phase: Math.random() * Math.PI * 2,
+            glow: Math.random() < .12
+          });
+        }
+        for (let i = 0; i < 5; i++) {
+          moons.push({
+            track: i % baseRings.length,
+            angle: i * Math.PI * .4,
+            speed: (i % 2 ? 1 : -1) * (.00012 + i * .000025),
+            size: i === 2 ? 4.5 : 2.8,
+            color: i % 2 ? "#ffe8b7" : "#dfb96d",
+            phase: i * 1.6
+          });
+        }
+        window.addEventListener("resize", resize);
+        requestAnimationFrame(drawFrame);
+      } catch (error) {
+        console.error("Could not start the Christmas tree:", error);
+        fallback.hidden = false;
+      }
+    })();
+  </script>
+</body>
+</html>
