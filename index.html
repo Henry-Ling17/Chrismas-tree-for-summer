@@ -179,6 +179,7 @@
       const zCamera = -3;
       const spirals = [];
       const stars = [];
+      const orbitStars = [];
       const ornaments = [];
       const foliageParticles = [];
       const giftBoxes = [];
@@ -226,13 +227,26 @@
         xScreenScale = Math.min(width * 1.35, height * .44);
         yScreenScale = xScreenScale;
         stars.length = 0;
-        for (let i = 0; i < Math.round(width * height / 4200); i++) {
+        for (let i = 0; i < Math.round(width * height / 3600); i++) {
           stars.push({
             x: Math.random() * width,
             y: Math.random() * height,
             radius: Math.random() * 1.05 + .25,
             alpha: Math.random() * .28 + .08,
-            color: ["#d9d2ff", "#f4cbe3", "#f3d89d"][Math.floor(Math.random() * 3)]
+            color: ["#d9d2ff", "#f4cbe3", "#f3d89d", "#fff4df"][Math.floor(Math.random() * 4)],
+            phase: Math.random() * Math.PI * 2,
+            twinkleSpeed: .0008 + Math.random() * .002
+          });
+        }
+        orbitStars.length = 0;
+        for (let i = 0; i < 24; i++) {
+          orbitStars.push({
+            track: i % baseRings.length,
+            angle: Math.random() * Math.PI * 2,
+            phase: Math.random() * Math.PI * 2,
+            twinkleSpeed: .001 + Math.random() * .0025,
+            size: 2 + Math.random() * 2.5,
+            color: i % 4 === 0 ? "#fff6df" : i % 3 === 0 ? "#e5d7ff" : "#ffd98c"
           });
         }
       }
@@ -458,6 +472,33 @@
         ctx.globalCompositeOperation = "source-over";
       }
 
+      function drawOrbitSparkles(timestamp) {
+        for (const star of orbitStars) {
+          const track = baseRings[star.track];
+          const angle = star.angle + rotation;
+          const point = getBaseOrbitPoint(angle, track);
+          const twinkle = Math.max(0, Math.sin(timestamp * star.twinkleSpeed + star.phase));
+          const radius = star.size * (.45 + twinkle * .55);
+          ctx.globalAlpha = .25 + twinkle * .75;
+          ctx.fillStyle = star.color;
+          ctx.shadowColor = star.color;
+          ctx.shadowBlur = 3 + twinkle * 7;
+          ctx.beginPath();
+          ctx.moveTo(point.x, point.y - radius);
+          ctx.lineTo(point.x + radius * .34, point.y - radius * .34);
+          ctx.lineTo(point.x + radius, point.y);
+          ctx.lineTo(point.x + radius * .34, point.y + radius * .34);
+          ctx.lineTo(point.x, point.y + radius);
+          ctx.lineTo(point.x - radius * .34, point.y + radius * .34);
+          ctx.lineTo(point.x - radius, point.y);
+          ctx.lineTo(point.x - radius * .34, point.y - radius * .34);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+        ctx.shadowBlur = 0;
+      }
+
       function getThetaChangeRate(theta, spacing, thetaRate, spiralFactor) {
         return spacing / Math.sqrt(thetaRate * thetaRate + spiralFactor * spiralFactor * theta * theta);
       }
@@ -507,7 +548,8 @@
         ctx.clearRect(0, 0, width, height);
         ctx.globalCompositeOperation = "screen";
         for (const star of stars) {
-          ctx.globalAlpha = star.alpha;
+          const twinkle = .25 + (Math.sin(timestamp * star.twinkleSpeed + star.phase) + 1) * .375;
+          ctx.globalAlpha = star.alpha * twinkle;
           ctx.fillStyle = star.color;
           ctx.beginPath();
           ctx.arc(star.x, star.y, star.radius, 0, Math.PI * 2);
@@ -522,6 +564,7 @@
         drawOrnaments(timestamp);
         drawGiftBoxes(timestamp);
         drawOrbitDust(timestamp);
+        drawOrbitSparkles(timestamp);
         drawTreeStar(timestamp);
         ctx.globalAlpha = 1;
         ctx.globalCompositeOperation = "source-over";
